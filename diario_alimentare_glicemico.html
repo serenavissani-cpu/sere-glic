@@ -1,0 +1,2155 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Diario Glicemia">
+  <meta name="theme-color" content="#f2f2f7">
+  <title>Diario Alimentare &amp; Glicemico</title>
+  <style>
+    /* =====================================================================
+       VARIABILI DI DESIGN (iOS-like, zero font/CDN esterni, tema adattivo)
+       ===================================================================== */
+    :root {
+      --bg: #f2f2f7;
+      --surface: #ffffff;
+      --surface-alt: #f9f9fb;
+      --text: #1c1c1e;
+      --text-secondary: #6e6e73;
+      --border: #e5e5ea;
+      --primary: #007aff;
+      --primary-soft: #e8f2ff;
+      --success: #34c759;
+      --success-soft: #eaf9ee;
+      --warning: #ff9500;
+      --warning-soft: #fff4e5;
+      --danger: #ff3b30;
+      --danger-soft: #ffeceb;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 10px;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --tab-height: 64px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      padding-top: var(--safe-top);
+      padding-bottom: calc(var(--tab-height) + var(--safe-bottom) + 24px);
+    }
+
+    /* Header fisso superiore */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(242, 242, 247, 0.88);
+      backdrop-filter: saturate(180%) blur(16px);
+      -webkit-backdrop-filter: saturate(180%) blur(16px);
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .app-header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .save-status {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .save-status.saved {
+      color: #1f8a3b;
+      background: var(--success-soft);
+      border-color: #c5ebd0;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 14px 20px;
+    }
+
+    /* Banner promemoria backup */
+    .backup-banner {
+      background: var(--warning-soft);
+      border: 1px solid #ffd8a1;
+      color: #7a4600;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .backup-banner.show {
+      display: flex;
+    }
+
+    .backup-banner button {
+      background: var(--warning);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(0, 0, 0, 0.04);
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: -6px 0 12px;
+    }
+
+    /* Sezioni principali */
+    .tab-section {
+      display: none;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    .tab-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =====================================================================
+       CALENDARIO MENSILE
+       ===================================================================== */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .cal-month-label {
+      font-size: 17px;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+
+    .cal-nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--primary);
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .cal-day {
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .cal-day.empty {
+      background: transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .cal-day.today {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .cal-day.selected {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(0, 122, 255, 0.3);
+    }
+
+    .cal-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      position: absolute;
+      bottom: 5px;
+      background: transparent;
+    }
+
+    .cal-day.has-complete .cal-dot { background: var(--success); }
+    .cal-day.has-incomplete .cal-dot { background: var(--warning); }
+    .cal-day.has-alert .cal-dot { background: var(--danger); }
+    .cal-day.selected .cal-dot { box-shadow: 0 0 0 1.5px #fff; }
+
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* =====================================================================
+       FORM & CONTROLLI
+       ===================================================================== */
+    .selected-date-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .selected-date-title {
+      font-size: 18px;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .badge-success { background: var(--success-soft); color: #1b7f36; }
+    .badge-warning { background: var(--warning-soft); color: #a15c00; }
+    .badge-danger { background: var(--danger-soft); color: #c9251b; }
+    .badge-primary { background: var(--primary-soft); color: #005ec4; }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    select, input[type="text"], input[type="number"], input[type="date"], textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px; /* Previene zoom automatico su iOS Safari */
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      outline: none;
+      transition: border-color 0.15s, background-color 0.15s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236e6e73' d='M1.41.59L6 5.17 10.59.59 12 2 6 8 0 2z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 34px;
+    }
+
+    select:focus, input:focus, textarea:focus {
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 380px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =====================================================================
+       SEZIONI PASTO
+       ===================================================================== */
+    .meal-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 15px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(0, 0, 0, 0.05);
+      box-shadow: var(--shadow);
+      transition: opacity 0.2s;
+    }
+
+    .meal-card.skipped {
+      background: #f5f5f8;
+      opacity: 0.78;
+    }
+
+    .meal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .meal-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .skip-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .skip-toggle input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+
+    .meal-body.disabled {
+      display: none;
+    }
+
+    .ratio-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px dashed var(--border);
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ratio-box.valid {
+      background: var(--success-soft);
+      border: 1px solid #b8e7c5;
+      color: #166a2c;
+    }
+
+    .ratio-box.invalid {
+      background: var(--danger-soft);
+      border: 1px solid #ffc6c3;
+      color: #b42318;
+    }
+
+    .ratio-value {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    /* =====================================================================
+       PULSANTI
+       ===================================================================== */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s, opacity 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+      opacity: 0.9;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--primary);
+      border: 1.5px solid var(--primary);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .btn-danger-outline {
+      background: var(--surface);
+      color: var(--danger);
+      border: 1.5px solid var(--danger);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* =====================================================================
+       RISULTATI CONFRONTO & TRIGGER
+       ===================================================================== */
+    .result-hero {
+      background: linear-gradient(135deg, #e8f2ff 0%, #f4f9ff 100%);
+      border: 1.5px solid #b9d9ff;
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    .result-hero .ratio-big {
+      font-size: 40px;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.1;
+      margin: 6px 0 8px;
+    }
+
+    .result-hero .summary-text {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .metric-pill {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .metric-pill .m-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .metric-pill .m-val {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .trigger-item {
+      background: #fff;
+      border: 1px solid #ffd2cf;
+      border-left: 5px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-top: 12px;
+    }
+
+    .trigger-food {
+      background: var(--danger-soft);
+      color: #8f1d14;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-weight: 700;
+      font-size: 15px;
+      margin: 8px 0 10px;
+      white-space: pre-wrap;
+    }
+
+    .trigger-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .t-stat {
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    .t-stat strong {
+      display: block;
+      font-size: 14px;
+      margin-top: 2px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 14px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      background: var(--surface-alt);
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border);
+      margin-top: 12px;
+    }
+
+    /* =====================================================================
+       BOTTOM TAB BAR (iOS-like)
+       ===================================================================== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      height: calc(var(--tab-height) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: saturate(180%) blur(18px);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      border-top: 1px solid rgba(0, 0, 0, 0.1);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 2px;
+    }
+
+    .nav-item svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+    }
+
+    /* =====================================================================
+       MODAL / DIALOGHI IN-APP (mai alert()/confirm() nativi)
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      text-align: center;
+    }
+
+    .modal-box h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .modal-box p, .modal-box ul {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 0 0 16px;
+      line-height: 1.45;
+    }
+
+    .modal-box ul {
+      text-align: left;
+      padding-left: 20px;
+      max-height: 220px;
+      overflow-y: auto;
+      color: var(--text);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-actions .btn {
+      padding: 12px;
+      font-size: 15px;
+    }
+
+    /* =====================================================================
+       AREA STAMPA / PDF NATIVO OFFLINE (@media print)
+       ===================================================================== */
+    #print-report-area {
+      display: none;
+    }
+
+    @media print {
+      body {
+        background: #fff !important;
+        padding: 0 !important;
+        color: #000 !important;
+      }
+      .app-header,
+      .bottom-nav,
+      .container,
+      .modal-backdrop {
+        display: none !important;
+      }
+      #print-report-area {
+        display: block !important;
+        padding: 10mm 12mm;
+        font-size: 11pt;
+      }
+      .print-title {
+        font-size: 18pt;
+        font-weight: 700;
+        margin: 0 0 4px;
+      }
+      .print-meta {
+        font-size: 10pt;
+        color: #444;
+        margin-bottom: 14px;
+        border-bottom: 2px solid #000;
+        padding-bottom: 8px;
+      }
+      .print-day {
+        page-break-inside: avoid;
+        margin-bottom: 16px;
+        border: 1px solid #bbb;
+        border-radius: 8px;
+        padding: 10px;
+      }
+      .print-day-header {
+        font-size: 13pt;
+        font-weight: 700;
+        margin-bottom: 6px;
+        text-transform: capitalize;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 4px;
+      }
+      .print-vars {
+        font-size: 9.5pt;
+        margin-bottom: 8px;
+        background: #f4f4f4;
+        padding: 6px 8px;
+        border-radius: 4px;
+      }
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9pt;
+      }
+      .print-table th, .print-table td {
+        border: 1px solid #ccc;
+        padding: 5px 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .print-table th {
+        background: #eee;
+        font-weight: 700;
+      }
+      .print-out-target {
+        color: #b42318;
+        font-weight: 700;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER SUPERIORE -->
+  <header class="app-header">
+    <h1 id="header-title">Calendario</h1>
+    <div id="save-status" class="save-status">Locale (pronto)</div>
+  </header>
+
+  <main class="container">
+
+    <!-- PROMEMORIA DISCRETO BACKUP (ogni 7 giorni) -->
+    <div id="backup-banner" class="backup-banner">
+      <span><strong>Promemoria:</strong> sono passati più di 7 giorni dall'ultimo backup JSON locale.</span>
+      <button type="button" id="banner-go-backup">Fai backup</button>
+    </div>
+
+    <!-- ===============================================================
+         SEZIONE 1: CALENDARIO E SCHEDA GIORNALIERA
+         =============================================================== -->
+    <section id="tab-calendario" class="tab-section active">
+      <!-- Calendario Mensile -->
+      <div class="card">
+        <div class="cal-header">
+          <button type="button" class="cal-nav-btn" id="cal-prev" aria-label="Mese precedente">&lsaquo;</button>
+          <div class="cal-month-label" id="cal-month-label">Dicembre 2026</div>
+          <button type="button" class="cal-nav-btn" id="cal-next" aria-label="Mese successivo">&rsaquo;</button>
+        </div>
+        <div class="cal-weekdays">
+          <div>Lun</div><div>Mar</div><div>Mer</div><div>Gio</div><div>Ven</div><div>Sab</div><div>Dom</div>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cal-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--success)"></span> Completo</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--warning)"></span> Incompleto</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--danger)"></span> Alert critico</span>
+        </div>
+      </div>
+
+      <!-- Intestazione Giorno Selezionato -->
+      <div class="selected-date-banner">
+        <div class="selected-date-title" id="selected-date-label">Mercoledì 30 dicembre 2026</div>
+        <span id="day-status-badge" class="badge badge-warning">Da compilare</span>
+      </div>
+
+      <!-- Variabili Giornaliere -->
+      <div class="card">
+        <h2 class="card-title">Variabili giornaliere</h2>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="var-ambiente">Ambiente</label>
+            <select id="var-ambiente">
+              <option value="">— Seleziona —</option>
+              <option value="Casa">Casa</option>
+              <option value="Vacanza">Vacanza</option>
+              <option value="Lavoro">Lavoro</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="var-ciclo">Ciclo</label>
+            <select id="var-ciclo">
+              <option value="">— Seleziona —</option>
+              <option value="Fase follicolare">Fase follicolare</option>
+              <option value="Fase luteale">Fase luteale</option>
+              <option value="Giorni di mestruazione">Giorni di mestruazione</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="var-allenamento">Allenamento</label>
+            <select id="var-allenamento">
+              <option value="">— Seleziona —</option>
+              <option value="Mattina">Mattina</option>
+              <option value="Pomeriggio">Pomeriggio</option>
+              <option value="Riposo">Riposo</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="var-sonno">Sonno</label>
+            <select id="var-sonno">
+              <option value="">— Seleziona —</option>
+              <option value="Regolare">Regolare</option>
+              <option value="Agitato">Agitato</option>
+              <option value="Scarso">Scarso</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label" for="var-alert">Alert critici</label>
+          <select id="var-alert">
+            <option value="Nessuno">Nessuno</option>
+            <option value="Iperglicemia">Iperglicemia</option>
+            <option value="Ipoglicemia">Ipoglicemia</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Contenitore dinamico dei 5 Pasti -->
+      <div id="meals-container"></div>
+
+      <!-- Pulsante Chiusura / Verifica Completezza -->
+      <div class="card">
+        <button type="button" class="btn btn-success" id="btn-close-day">
+          Chiudi giornata / Verifica completezza
+        </button>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         SEZIONE 2: CONFRONTO (Casi in target <= 180 mg/dL)
+         =============================================================== -->
+    <section id="tab-confronto" class="tab-section">
+      <div class="card">
+        <h2 class="card-title">Confronto storico in target</h2>
+        <p class="card-subtitle">
+          Seleziona il contesto attuale per trovare il precedente più recente con glicemia a 2 ore &le; 180 mg/dL e rapporto CHO/Insulina valido.
+        </p>
+
+        <div class="field-group">
+          <label class="field-label" for="cmp-pasto">Tipologia di pasto</label>
+          <select id="cmp-pasto">
+            <option value="colazione">Colazione</option>
+            <option value="spuntino_matt">Spuntino mattutino</option>
+            <option value="pranzo">Pranzo</option>
+            <option value="spuntino_pom">Spuntino pomeridiano</option>
+            <option value="cena">Cena</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="cmp-ciclo">Fase del ciclo</label>
+          <select id="cmp-ciclo">
+            <option value="Fase follicolare">Fase follicolare</option>
+            <option value="Fase luteale">Fase luteale</option>
+            <option value="Giorni di mestruazione">Giorni di mestruazione</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="cmp-ambiente">Ambiente</label>
+            <select id="cmp-ambiente">
+              <option value="Casa">Casa</option>
+              <option value="Vacanza">Vacanza</option>
+              <option value="Lavoro">Lavoro</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="cmp-alert">Alert / Criticità</label>
+            <select id="cmp-alert">
+              <option value="Nessuno">Nessuno</option>
+              <option value="Iperglicemia">Iperglicemia</option>
+              <option value="Ipoglicemia">Ipoglicemia</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btn-find-match">
+          Trova precedente più recente
+        </button>
+
+        <div id="confronto-result"></div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         SEZIONE 3: TRIGGER (Casi fuori target > 180 mg/dL)
+         =============================================================== -->
+    <section id="tab-trigger" class="tab-section">
+      <div class="card">
+        <h2 class="card-title">Analisi alimenti trigger (&gt; 180 mg/dL)</h2>
+        <p class="card-subtitle">
+          Individua gli alimenti che hanno portato la glicemia a 2 ore fuori target a parità di contesto e carboidrati simili.
+        </p>
+
+        <div class="field-group">
+          <label class="field-label" for="trg-pasto">Tipologia di pasto</label>
+          <select id="trg-pasto">
+            <option value="colazione">Colazione</option>
+            <option value="spuntino_matt">Spuntino mattutino</option>
+            <option value="pranzo">Pranzo</option>
+            <option value="spuntino_pom">Spuntino pomeridiano</option>
+            <option value="cena">Cena</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="trg-ciclo">Fase del ciclo</label>
+          <select id="trg-ciclo">
+            <option value="Fase follicolare">Fase follicolare</option>
+            <option value="Fase luteale">Fase luteale</option>
+            <option value="Giorni di mestruazione">Giorni di mestruazione</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="trg-ambiente">Ambiente</label>
+            <select id="trg-ambiente">
+              <option value="Casa">Casa</option>
+              <option value="Vacanza">Vacanza</option>
+              <option value="Lavoro">Lavoro</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="trg-alert">Alert / Criticità</label>
+            <select id="trg-alert">
+              <option value="Nessuno">Nessuno</option>
+              <option value="Iperglicemia">Iperglicemia</option>
+              <option value="Ipoglicemia">Ipoglicemia</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="trg-cho">CHO di riferimento (opzionale)</label>
+            <input type="number" id="trg-cho" inputmode="decimal" step="any" placeholder="es. 60">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="trg-tol">Tolleranza CHO</label>
+            <select id="trg-tol">
+              <option value="5">&plusmn; 5 g</option>
+              <option value="10" selected>&plusmn; 10 g</option>
+              <option value="15">&plusmn; 15 g</option>
+              <option value="all">Qualsiasi quantità</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btn-find-triggers">
+          Analizza casi fuori target
+        </button>
+
+        <div id="trigger-result"></div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         SEZIONE 4: REPORT & DATI (PDF + Backup JSON + Cancellazione)
+         =============================================================== -->
+    <section id="tab-report" class="tab-section">
+      <!-- Report PDF -->
+      <div class="card">
+        <h2 class="card-title">Report PDF offline</h2>
+        <p class="card-subtitle">
+          Seleziona l'intervallo di date e utilizza la stampa nativa iOS ("Salva come PDF") per esportare tutti i dati senza inviarli a server esterni.
+        </p>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="rep-from">Da data</label>
+            <input type="date" id="rep-from">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="rep-to">A data</label>
+            <input type="date" id="rep-to">
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-print-pdf">
+          Anteprima e Stampa / Salva PDF
+        </button>
+      </div>
+
+      <!-- Privacy & Backup Locale -->
+      <div class="card">
+        <h2 class="card-title">Privacy &amp; Backup locale</h2>
+        <p class="card-subtitle" id="backup-info">
+          Tutti i dati restano salvati esclusivamente in questo dispositivo. Zero server esterni, zero tracciamento.
+        </p>
+        <div class="btn-stack">
+          <button type="button" class="btn btn-outline" id="btn-export-json">
+            Esporta Backup JSON
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-import-json-trigger">
+            Importa Backup JSON
+          </button>
+          <input type="file" id="import-file-input" accept=".json,application/json" style="display:none;">
+        </div>
+      </div>
+
+      <!-- Cancellazione Sicura con Doppia Conferma -->
+      <div class="card">
+        <h2 class="card-title" style="color:var(--danger);">Zona pericolosa</h2>
+        <p class="card-subtitle">
+          Elimina definitivamente tutti i giorni salvati su questo iPhone. Ti verrà chiesta una doppia conferma esplicita.
+        </p>
+        <button type="button" class="btn btn-danger-outline" id="btn-delete-all">
+          Cancella tutti i dati locali
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- AREA NASCOSTA DEDICATA ALLA STAMPA PDF -->
+  <div id="print-report-area"></div>
+
+  <!-- BOTTOM TAB BAR -->
+  <nav class="bottom-nav" aria-label="Navigazione principale">
+    <button type="button" class="nav-item active" data-tab="calendario">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Calendario</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="confronto">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Confronto</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="trigger">
+      <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span>Trigger</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="report">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      <span>Report &amp; Dati</span>
+    </button>
+  </nav>
+
+  <!-- MODAL IN-APP -->
+  <div id="app-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modal-title">Avviso</h3>
+      <div id="modal-content"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       CONFIGURAZIONE E COSTANTI
+       ===================================================================== */
+    const DB_NAME = 'DiarioGlicemicoDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'entries';
+    const LS_KEY = 'diario_glicemico_entries_v1';
+    const LAST_BACKUP_KEY = 'diario_glicemico_last_backup';
+
+    const MEALS = [
+      { key: 'colazione', label: 'Colazione' },
+      { key: 'spuntino_matt', label: 'Spuntino mattutino' },
+      { key: 'pranzo', label: 'Pranzo' },
+      { key: 'spuntino_pom', label: 'Spuntino pomeridiano' },
+      { key: 'cena', label: 'Cena' }
+    ];
+
+    const TARGET_MAX = 180; // mg/dL
+
+    /* Stato globale in memoria */
+    let db = null;
+    let useLocalStorageFallback = false;
+    let entriesMap = {}; // { "YYYY-MM-DD": dayObject }
+
+    const todayDate = new Date();
+    let selectedDateStr = formatDateISO(todayDate);
+    let viewYear = todayDate.getFullYear();
+    let viewMonth = todayDate.getMonth();
+
+    /* =====================================================================
+       UTILITÀ DATE E NUMERI
+       ===================================================================== */
+    function formatDateISO(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseDateISO(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateIT(str, withWeekday = false) {
+      const d = parseDateISO(str);
+      const opts = withWeekday
+        ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+        : { day: 'numeric', month: 'long', year: 'numeric' };
+      return d.toLocaleDateString('it-IT', opts);
+    }
+
+    function parseNum(val) {
+      if (val === null || val === undefined || val === '') return NaN;
+      const normalized = String(val).trim().replace(',', '.');
+      const num = parseFloat(normalized);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function formatNum(num, maxDecimals = 2) {
+      if (!Number.isFinite(num)) return '';
+      return Number(num.toFixed(maxDecimals)).toString().replace('.', ',');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =====================================================================
+       STRUTTURA DATI GIORNALIERA
+       ===================================================================== */
+    function createEmptyMeal() {
+      return {
+        skipped: false,
+        food: '',
+        cho: '',
+        preBg: '',
+        insulin: '',
+        postBg: ''
+      };
+    }
+
+    function createEmptyDay(dateStr) {
+      const meals = {};
+      MEALS.forEach(m => { meals[m.key] = createEmptyMeal(); });
+      return {
+        date: dateStr,
+        ambiente: '',
+        ciclo: '',
+        allenamento: '',
+        sonno: '',
+        alert: 'Nessuno',
+        closedComplete: false,
+        meals: meals,
+        updatedAt: Date.now()
+      };
+    }
+
+    function getDay(dateStr) {
+      if (!entriesMap[dateStr]) {
+        return createEmptyDay(dateStr);
+      }
+      // Garantisce che tutte le chiavi esistano anche dopo import vecchi
+      const base = createEmptyDay(dateStr);
+      const existing = entriesMap[dateStr];
+      return {
+        ...base,
+        ...existing,
+        alert: existing.alert || 'Nessuno',
+        meals: {
+          ...base.meals,
+          ...(existing.meals || {})
+        }
+      };
+    }
+
+    function hasAnyData(day) {
+      if (!day) return false;
+      if (day.ambiente || day.ciclo || day.allenamento || day.sonno) return true;
+      if (day.alert && day.alert !== 'Nessuno') return true;
+      return MEALS.some(m => {
+        const meal = day.meals[m.key];
+        if (!meal) return false;
+        return meal.skipped || meal.food || meal.cho !== '' || meal.preBg !== '' || meal.insulin !== '' || meal.postBg !== '';
+      });
+    }
+
+    function getMissingFields(day) {
+      const missing = [];
+      if (!day.ambiente) missing.push('Variabile: Ambiente');
+      if (!day.ciclo) missing.push('Variabile: Ciclo');
+      if (!day.allenamento) missing.push('Variabile: Allenamento');
+      if (!day.sonno) missing.push('Variabile: Sonno');
+
+      MEALS.forEach(m => {
+        const meal = day.meals[m.key] || createEmptyMeal();
+        if (meal.skipped) return;
+        const mMissing = [];
+        if (!String(meal.food || '').trim()) mMissing.push('Alimentazione');
+        if (meal.cho === '' || meal.cho === null) mMissing.push('CHO');
+        if (meal.preBg === '' || meal.preBg === null) mMissing.push('Glicemia pre');
+        if (meal.insulin === '' || meal.insulin === null) mMissing.push('Insulina');
+        if (meal.postBg === '' || meal.postBg === null) mMissing.push('Glicemia post 2h');
+        if (mMissing.length > 0) {
+          missing.push(`${m.label}: ${mMissing.join(', ')}`);
+        }
+      });
+      return missing;
+    }
+
+    function computeMealRatio(meal) {
+      const postBg = parseNum(meal.postBg);
+      const cho = parseNum(meal.cho);
+      const insulin = parseNum(meal.insulin);
+
+      if (!Number.isFinite(postBg)) {
+        return { state: 'waiting', text: 'Inserisci la glicemia a 2 ore per calcolare il rapporto.' };
+      }
+      if (postBg > TARGET_MAX) {
+        return { state: 'out_of_target', text: `Fuori target (> ${TARGET_MAX} mg/dL) - rapporto non considerato valido` };
+      }
+      if (!Number.isFinite(insulin) || insulin <= 0 || !Number.isFinite(cho) || cho < 0) {
+        return { state: 'incomplete', text: 'Inserisci CHO e Unità di insulina (> 0) per calcolare il rapporto.' };
+      }
+      const ratio = cho / insulin;
+      return {
+        state: 'valid',
+        ratio: ratio,
+        formatted: formatNum(ratio, 2)
+      };
+    }
+
+    /* =====================================================================
+       PERSISTENZA LOCALE: IndexedDB + Fallback localStorage
+       ===================================================================== */
+    function initStorage() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) {
+          useLocalStorageFallback = true;
+          loadFromLocalStorage();
+          resolve();
+          return;
+        }
+        try {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains(STORE_NAME)) {
+              database.createObjectStore(STORE_NAME, { keyPath: 'date' });
+            }
+          };
+          req.onsuccess = (e) => {
+            db = e.target.result;
+            loadAllFromIndexedDB().then(resolve);
+          };
+          req.onerror = () => {
+            useLocalStorageFallback = true;
+            loadFromLocalStorage();
+            resolve();
+          };
+        } catch (err) {
+          useLocalStorageFallback = true;
+          loadFromLocalStorage();
+          resolve();
+        }
+      });
+    }
+
+    function loadAllFromIndexedDB() {
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            entriesMap = {};
+            (req.result || []).forEach(item => {
+              entriesMap[item.date] = item;
+            });
+            resolve();
+          };
+          req.onerror = () => resolve();
+        } catch (err) {
+          resolve();
+        }
+      });
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        entriesMap = raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        entriesMap = {};
+      }
+    }
+
+    function saveDay(dayObj) {
+      dayObj.updatedAt = Date.now();
+      entriesMap[dayObj.date] = dayObj;
+      setSaveBadge('Salvataggio...');
+
+      if (useLocalStorageFallback || !db) {
+        try {
+          localStorage.setItem(LS_KEY, JSON.stringify(entriesMap));
+          setSaveBadge('Salvato in locale', true);
+        } catch (err) {
+          setSaveBadge('Errore salvataggio');
+        }
+        return;
+      }
+
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(dayObj);
+        tx.oncomplete = () => setSaveBadge('Salvato in locale', true);
+        tx.onerror = () => setSaveBadge('Errore salvataggio');
+      } catch (err) {
+        setSaveBadge('Errore salvataggio');
+      }
+    }
+
+    function clearAllStorage() {
+      return new Promise((resolve) => {
+        entriesMap = {};
+        try { localStorage.removeItem(LS_KEY); } catch (e) {}
+        if (useLocalStorageFallback || !db) {
+          resolve();
+          return;
+        }
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (err) {
+          resolve();
+        }
+      });
+    }
+
+    function setSaveBadge(text, isSaved = false) {
+      const el = document.getElementById('save-status');
+      el.textContent = text;
+      el.classList.toggle('saved', isSaved);
+    }
+
+    /* =====================================================================
+       MODAL IN-APP (Sostituisce alert() e confirm())
+       ===================================================================== */
+    function showModal({ title, html, buttons }) {
+      const modal = document.getElementById('app-modal');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-content').innerHTML = html;
+      const actions = document.getElementById('modal-actions');
+      actions.innerHTML = '';
+
+      buttons.forEach(btn => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn ${btn.className || 'btn-primary'}`;
+        b.textContent = btn.text;
+        b.onclick = () => {
+          closeModal();
+          if (btn.onClick) btn.onClick();
+        };
+        actions.appendChild(b);
+      });
+      modal.classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('app-modal').classList.remove('open');
+    }
+
+    /* =====================================================================
+       NAVIGAZIONE TAB BAR
+       ===================================================================== */
+    const TAB_TITLES = {
+      calendario: 'Calendario',
+      confronto: 'Confronto',
+      trigger: 'Trigger',
+      report: 'Report & Dati'
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-section').forEach(sec => {
+        sec.classList.toggle('active', sec.id === `tab-${tabId}`);
+      });
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+      document.getElementById('header-title').textContent = TAB_TITLES[tabId] || 'Diario';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =====================================================================
+       RENDER CALENDARIO MENSILE
+       ===================================================================== */
+    function renderCalendar() {
+      const labelEl = document.getElementById('cal-month-label');
+      const monthDate = new Date(viewYear, viewMonth, 1);
+      labelEl.textContent = monthDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+
+      const grid = document.getElementById('cal-grid');
+      grid.innerHTML = '';
+
+      // Lunedì = 0 ... Domenica = 6
+      let startDay = monthDate.getDay() - 1;
+      if (startDay < 0) startDay = 6;
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayStr = formatDateISO(todayDate);
+
+      for (let i = 0; i < startDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-day empty';
+        grid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-day';
+        btn.textContent = d;
+
+        if (dateStr === todayStr) btn.classList.add('today');
+        if (dateStr === selectedDateStr) btn.classList.add('selected');
+
+        const dayData = entriesMap[dateStr];
+        if (dayData && hasAnyData(dayData)) {
+          if (dayData.alert && dayData.alert !== 'Nessuno') {
+            btn.classList.add('has-alert');
+          } else if (getMissingFields(dayData).length === 0) {
+            btn.classList.add('has-complete');
+          } else {
+            btn.classList.add('has-incomplete');
+          }
+        }
+
+        const dot = document.createElement('span');
+        dot.className = 'cal-dot';
+        btn.appendChild(dot);
+
+        btn.onclick = () => {
+          selectedDateStr = dateStr;
+          renderCalendar();
+          renderDayForm();
+        };
+
+        grid.appendChild(btn);
+      }
+    }
+
+    /* =====================================================================
+       RENDER SCHEDA GIORNALIERA (VARIABILI + 5 PASTI)
+       ===================================================================== */
+    function updateDayStatusBadge(day) {
+      const badge = document.getElementById('day-status-badge');
+      const missing = getMissingFields(day);
+      if (day.alert && day.alert !== 'Nessuno') {
+        badge.className = 'badge badge-danger';
+        badge.textContent = `Alert: ${day.alert}`;
+      } else if (missing.length === 0) {
+        badge.className = 'badge badge-success';
+        badge.textContent = 'Giornata completa';
+      } else if (hasAnyData(day)) {
+        badge.className = 'badge badge-warning';
+        badge.textContent = `Incompleta (${missing.length})`;
+      } else {
+        badge.className = 'badge badge-primary';
+        badge.textContent = 'Da compilare';
+      }
+    }
+
+    function renderDayForm() {
+      const day = getDay(selectedDateStr);
+      document.getElementById('selected-date-label').textContent = formatDateIT(selectedDateStr, true);
+
+      document.getElementById('var-ambiente').value = day.ambiente || '';
+      document.getElementById('var-ciclo').value = day.ciclo || '';
+      document.getElementById('var-allenamento').value = day.allenamento || '';
+      document.getElementById('var-sonno').value = day.sonno || '';
+      document.getElementById('var-alert').value = day.alert || 'Nessuno';
+
+      updateDayStatusBadge(day);
+
+      const container = document.getElementById('meals-container');
+      container.innerHTML = '';
+
+      MEALS.forEach(m => {
+        const meal = day.meals[m.key] || createEmptyMeal();
+        const card = document.createElement('div');
+        card.className = `meal-card${meal.skipped ? ' skipped' : ''}`;
+        card.id = `meal-card-${m.key}`;
+
+        card.innerHTML = `
+          <div class="meal-header">
+            <div class="meal-title">${m.label}</div>
+            <label class="skip-toggle">
+              <input type="checkbox" data-meal="${m.key}" class="meal-skip-cb" ${meal.skipped ? 'checked' : ''}>
+              Non effettuato
+            </label>
+          </div>
+          <div class="meal-body ${meal.skipped ? 'disabled' : ''}" id="meal-body-${m.key}">
+            <div class="field-group">
+              <label class="field-label" for="food-${m.key}">Alimentazione (cosa hai mangiato)</label>
+              <textarea id="food-${m.key}" data-meal="${m.key}" data-field="food" placeholder="Descrivi gli alimenti del pasto...">${escapeHtml(meal.food)}</textarea>
+            </div>
+            <div class="grid-2">
+              <div class="field-group">
+                <label class="field-label" for="cho-${m.key}">CHO (grammi)</label>
+                <input type="number" id="cho-${m.key}" data-meal="${m.key}" data-field="cho" inputmode="decimal" step="any" placeholder="es. 60" value="${escapeHtml(meal.cho)}">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="pre-${m.key}">Glicemia pre-insulina (mg/dL)</label>
+                <input type="number" id="pre-${m.key}" data-meal="${m.key}" data-field="preBg" inputmode="decimal" step="any" placeholder="es. 110" value="${escapeHtml(meal.preBg)}">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="ins-${m.key}">Unità di insulina (U)</label>
+                <input type="number" id="ins-${m.key}" data-meal="${m.key}" data-field="insulin" inputmode="decimal" step="0.5" placeholder="es. 3,5" value="${escapeHtml(meal.insulin)}">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="post-${m.key}">Glicemia post 2h (mg/dL)</label>
+                <input type="number" id="post-${m.key}" data-meal="${m.key}" data-field="postBg" inputmode="decimal" step="any" placeholder="es. 145" value="${escapeHtml(meal.postBg)}">
+              </div>
+            </div>
+            <div class="ratio-box" id="ratio-box-${m.key}"></div>
+          </div>
+        `;
+
+        container.appendChild(card);
+        updateRatioBoxUI(m.key, meal);
+      });
+
+      // Event listener per skip
+      container.querySelectorAll('.meal-skip-cb').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const mealKey = e.target.dataset.meal;
+          const current = getDay(selectedDateStr);
+          current.meals[mealKey].skipped = e.target.checked;
+          current.closedComplete = false;
+          saveDay(current);
+          document.getElementById(`meal-card-${mealKey}`).classList.toggle('skipped', e.target.checked);
+          document.getElementById(`meal-body-${mealKey}`).classList.toggle('disabled', e.target.checked);
+          updateDayStatusBadge(current);
+          renderCalendar();
+        });
+      });
+
+      // Event listener per campi pasto (auto-salvataggio)
+      container.querySelectorAll('[data-field]').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const mealKey = e.target.dataset.meal;
+          const field = e.target.dataset.field;
+          const current = getDay(selectedDateStr);
+          current.meals[mealKey][field] = e.target.value;
+          current.closedComplete = false;
+          saveDay(current);
+          if (field === 'cho' || field === 'insulin' || field === 'postBg') {
+            updateRatioBoxUI(mealKey, current.meals[mealKey]);
+          }
+          updateDayStatusBadge(current);
+          renderCalendar();
+        });
+      });
+    }
+
+    function updateRatioBoxUI(mealKey, meal) {
+      const box = document.getElementById(`ratio-box-${mealKey}`);
+      if (!box) return;
+      const res = computeMealRatio(meal);
+      box.className = 'ratio-box';
+
+      if (res.state === 'valid') {
+        box.classList.add('valid');
+        box.innerHTML = `
+          <div>
+            <strong>Rapporto CHO / Insulina</strong><br>
+            <span style="font-size:12px;">In target (&le; ${TARGET_MAX} mg/dL): 1 U copre ${res.formatted} g CHO</span>
+          </div>
+          <div class="ratio-value">${res.formatted}</div>
+        `;
+      } else if (res.state === 'out_of_target') {
+        box.classList.add('invalid');
+        box.innerHTML = `<span style="font-weight:700;">${res.text}</span>`;
+      } else {
+        box.innerHTML = `<span style="color:var(--text-secondary); font-size:13px;">${res.text}</span>`;
+      }
+    }
+
+    /* =====================================================================
+       SEZIONE 2: CONFRONTO (Casi in target <= 180 mg/dL)
+       ===================================================================== */
+    function runConfronto() {
+      const pasto = document.getElementById('cmp-pasto').value;
+      const ciclo = document.getElementById('cmp-ciclo').value;
+      const ambiente = document.getElementById('cmp-ambiente').value;
+      const alertVal = document.getElementById('cmp-alert').value;
+      const out = document.getElementById('confronto-result');
+
+      const sortedDates = Object.keys(entriesMap).sort().reverse();
+      let found = null;
+
+      for (const dateStr of sortedDates) {
+        const day = entriesMap[dateStr];
+        if (!day) continue;
+        const dayAlert = day.alert || 'Nessuno';
+        if (day.ciclo !== ciclo || day.ambiente !== ambiente || dayAlert !== alertVal) continue;
+
+        const meal = day.meals && day.meals[pasto];
+        if (!meal || meal.skipped) continue;
+
+        const ratioInfo = computeMealRatio(meal);
+        if (ratioInfo.state === 'valid') {
+          found = { dateStr, meal, ratioInfo };
+          break; // Il più recente
+        }
+      }
+
+      if (!found) {
+        out.innerHTML = `
+          <div class="empty-state">
+            <strong>Nessun precedente in target trovato.</strong><br>
+            Non ci sono ancora pasti registrati con questa combinazione esatta di contesto e glicemia a 2 ore &le; ${TARGET_MAX} mg/dL.
+          </div>
+        `;
+        return;
+      }
+
+      const dateLabel = formatDateIT(found.dateStr);
+      const insFmt = formatNum(parseNum(found.meal.insulin), 2);
+      const choFmt = formatNum(parseNum(found.meal.cho), 1);
+      const preFmt = formatNum(parseNum(found.meal.preBg), 0);
+      const postFmt = formatNum(parseNum(found.meal.postBg), 0);
+
+      out.innerHTML = `
+        <div class="result-hero">
+          <span class="badge badge-success">Precedente più recente in target</span>
+          <div class="ratio-big">Rapporto: ${found.ratioInfo.formatted}</div>
+          <div class="summary-text">
+            In questo contesto (data: <strong>${dateLabel}</strong>), hai assunto <strong>${insFmt} U</strong> di insulina per <strong>${choFmt} g</strong> di carboidrati.
+          </div>
+          <div class="metrics-row">
+            <div class="metric-pill">
+              <div class="m-label">Glicemia pre</div>
+              <div class="m-val">${preFmt || '—'} mg/dL</div>
+            </div>
+            <div class="metric-pill">
+              <div class="m-label">Glicemia post 2h</div>
+              <div class="m-val" style="color:var(--success);">${postFmt} mg/dL</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       SEZIONE 3: TRIGGER (Casi fuori target > 180 mg/dL)
+       ===================================================================== */
+    function runTriggerAnalysis() {
+      const pasto = document.getElementById('trg-pasto').value;
+      const ciclo = document.getElementById('trg-ciclo').value;
+      const ambiente = document.getElementById('trg-ambiente').value;
+      const alertVal = document.getElementById('trg-alert').value;
+      const choRefRaw = document.getElementById('trg-cho').value;
+      const tolVal = document.getElementById('trg-tol').value;
+      const out = document.getElementById('trigger-result');
+
+      const hasChoRef = choRefRaw !== '' && Number.isFinite(parseNum(choRefRaw));
+      const choRef = hasChoRef ? parseNum(choRefRaw) : NaN;
+      const tol = tolVal === 'all' ? Infinity : parseNum(tolVal);
+
+      const sortedDates = Object.keys(entriesMap).sort().reverse();
+      const matches = [];
+
+      for (const dateStr of sortedDates) {
+        const day = entriesMap[dateStr];
+        if (!day) continue;
+        const dayAlert = day.alert || 'Nessuno';
+        if (day.ciclo !== ciclo || day.ambiente !== ambiente || dayAlert !== alertVal) continue;
+
+        const meal = day.meals && day.meals[pasto];
+        if (!meal || meal.skipped) continue;
+
+        const postBg = parseNum(meal.postBg);
+        if (!Number.isFinite(postBg) || postBg <= TARGET_MAX) continue;
+
+        const cho = parseNum(meal.cho);
+        if (hasChoRef && tol !== Infinity) {
+          if (!Number.isFinite(cho) || Math.abs(cho - choRef) > tol) continue;
+        }
+
+        const ins = parseNum(meal.insulin);
+        const appliedRatio = (Number.isFinite(cho) && Number.isFinite(ins) && ins > 0)
+          ? formatNum(cho / ins, 2)
+          : '—';
+
+        matches.push({ dateStr, meal, cho, ins, postBg, appliedRatio });
+      }
+
+      if (matches.length === 0) {
+        out.innerHTML = `
+          <div class="empty-state">
+            <strong>Nessun caso fuori target (&gt; ${TARGET_MAX} mg/dL) trovato</strong><br>
+            per questa combinazione di contesto e filtri CHO.
+          </div>
+        `;
+        return;
+      }
+
+      out.innerHTML = matches.map(item => `
+        <div class="trigger-item">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="text-transform:capitalize;">${formatDateIT(item.dateStr)}</strong>
+            <span class="badge badge-danger">Post 2h: ${formatNum(item.postBg, 0)} mg/dL</span>
+          </div>
+          <div class="trigger-food">${escapeHtml(item.meal.food || '(Nessuna descrizione inserita)')}</div>
+          <div class="trigger-stats">
+            <div class="t-stat">CHO<strong>${Number.isFinite(item.cho) ? formatNum(item.cho, 1) + ' g' : '—'}</strong></div>
+            <div class="t-stat">Insulina<strong>${Number.isFinite(item.ins) ? formatNum(item.ins, 2) + ' U' : '—'}</strong></div>
+            <div class="t-stat">Rapporto<strong>${item.appliedRatio}</strong></div>
+          </div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:8px;">
+            Glicemia pre-insulina: <strong>${escapeHtml(item.meal.preBg || '—')} mg/dL</strong>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* =====================================================================
+       SEZIONE 4: REPORT PDF, BACKUP JSON E CANCELLAZIONE DOPPIA CONFERMA
+       ===================================================================== */
+    function generateAndPrintPDF() {
+      const fromStr = document.getElementById('rep-from').value;
+      const toStr = document.getElementById('rep-to').value;
+
+      if (!fromStr || !toStr || fromStr > toStr) {
+        showModal({
+          title: 'Intervallo non valido',
+          html: '<p>Seleziona correttamente sia la data di inizio che la data di fine (la data iniziale deve essere precedente o uguale a quella finale).</p>',
+          buttons: [{ text: 'OK', className: 'btn-primary' }]
+        });
+        return;
+      }
+
+      const printArea = document.getElementById('print-report-area');
+      const datesInRange = Object.keys(entriesMap)
+        .filter(d => d >= fromStr && d <= toStr)
+        .sort();
+
+      if (datesInRange.length === 0) {
+        showModal({
+          title: 'Nessun dato trovato',
+          html: `<p>Non ci sono giornate registrate tra il ${formatDateIT(fromStr)} e il ${formatDateIT(toStr)}.</p>`,
+          buttons: [{ text: 'OK', className: 'btn-primary' }]
+        });
+        return;
+      }
+
+      let html = `
+        <div class="print-title">Diario Alimentare &amp; Glicemico</div>
+        <div class="print-meta">
+          Periodo: <strong>${formatDateIT(fromStr)}</strong> &rarr; <strong>${formatDateIT(toStr)}</strong> &nbsp;|&nbsp;
+          Giorni registrati: <strong>${datesInRange.length}</strong> &nbsp;|&nbsp;
+          Generato il: ${new Date().toLocaleDateString('it-IT')}
+        </div>
+      `;
+
+      datesInRange.forEach(dateStr => {
+        const day = getDay(dateStr);
+        html += `
+          <div class="print-day">
+            <div class="print-day-header">${formatDateIT(dateStr, true)}</div>
+            <div class="print-vars">
+              <strong>Ambiente:</strong> ${escapeHtml(day.ambiente || '—')} &nbsp;|&nbsp;
+              <strong>Ciclo:</strong> ${escapeHtml(day.ciclo || '—')} &nbsp;|&nbsp;
+              <strong>Allenamento:</strong> ${escapeHtml(day.allenamento || '—')} &nbsp;|&nbsp;
+              <strong>Sonno:</strong> ${escapeHtml(day.sonno || '—')} &nbsp;|&nbsp;
+              <strong>Alert:</strong> ${escapeHtml(day.alert || 'Nessuno')}
+            </div>
+            <table class="print-table">
+              <thead>
+                <tr>
+                  <th style="width:16%;">Pasto</th>
+                  <th style="width:36%;">Alimentazione</th>
+                  <th style="width:9%;">CHO (g)</th>
+                  <th style="width:10%;">Pre (mg/dL)</th>
+                  <th style="width:9%;">Insulina (U)</th>
+                  <th style="width:10%;">Post 2h</th>
+                  <th style="width:10%;">Rapporto</th>
+                </tr>
+              </thead>
+              <tbody>
+        `;
+
+        MEALS.forEach(m => {
+          const meal = day.meals[m.key] || createEmptyMeal();
+          if (meal.skipped) {
+            html += `
+              <tr>
+                <td><strong>${m.label}</strong></td>
+                <td colspan="6" style="color:#666; font-style:italic;">Non effettuato</td>
+              </tr>
+            `;
+          } else {
+            const ratioInfo = computeMealRatio(meal);
+            let ratioText = '—';
+            let postClass = '';
+            if (ratioInfo.state === 'valid') {
+              ratioText = ratioInfo.formatted;
+            } else if (ratioInfo.state === 'out_of_target') {
+              ratioText = 'Fuori target';
+              postClass = 'print-out-target';
+            }
+            html += `
+              <tr>
+                <td><strong>${m.label}</strong></td>
+                <td>${escapeHtml(meal.food || '—')}</td>
+                <td>${escapeHtml(meal.cho || '—')}</td>
+                <td>${escapeHtml(meal.preBg || '—')}</td>
+                <td>${escapeHtml(meal.insulin || '—')}</td>
+                <td class="${postClass}">${escapeHtml(meal.postBg || '—')}</td>
+                <td class="${postClass}">${ratioText}</td>
+              </tr>
+            `;
+          }
+        });
+
+        html += `</tbody></table></div>`;
+      });
+
+      printArea.innerHTML = html;
+      window.print();
+    }
+
+    function exportBackupJSON() {
+      const payload = {
+        app: 'Diario Alimentare & Glicemico',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        entries: entriesMap
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const fileDate = formatDateISO(new Date());
+      a.href = url;
+      a.download = `diario-glicemico-backup-${fileDate}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      try { localStorage.setItem(LAST_BACKUP_KEY, String(Date.now())); } catch (e) {}
+      checkBackupReminder();
+
+      showModal({
+        title: 'Backup esportato',
+        html: `<p>Il file <strong>diario-glicemico-backup-${fileDate}.json</strong> è stato creato. Salvalo nell'app File del tuo iPhone.</p>`,
+        buttons: [{ text: 'Perfetto', className: 'btn-primary' }]
+      });
+    }
+
+    function handleImportJSON(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedEntries = parsed.entries || parsed;
+          if (!importedEntries || typeof importedEntries !== 'object') {
+            throw new Error('Formato non valido');
+          }
+          const count = Object.keys(importedEntries).length;
+
+          showModal({
+            title: 'Conferma importazione',
+            html: `<p>Trovate <strong>${count}</strong> giornate nel backup. Vuoi importarle e unirle ai dati attuali?</p>`,
+            buttons: [
+              { text: 'Annulla', className: 'btn-outline' },
+              {
+                text: 'Importa',
+                className: 'btn-primary',
+                onClick: () => {
+                  Object.keys(importedEntries).forEach(dateKey => {
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+                      saveDay(importedEntries[dateKey]);
+                    }
+                  });
+                  renderCalendar();
+                  renderDayForm();
+                  showModal({
+                    title: 'Importazione completata',
+                    html: `<p>I dati sono stati ripristinati correttamente in locale.</p>`,
+                    buttons: [{ text: 'OK', className: 'btn-primary' }]
+                  });
+                }
+              }
+            ]
+          });
+        } catch (err) {
+          showModal({
+            title: 'File non valido',
+            html: '<p>Il file selezionato non è un backup JSON valido di questa applicazione.</p>',
+            buttons: [{ text: 'Chiudi', className: 'btn-primary' }]
+          });
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function triggerDoubleConfirmDelete() {
+      // Prima conferma
+      showModal({
+        title: 'Conferma 1 di 2',
+        html: '<p>Stai per eliminare <strong>tutti i dati locali</strong> salvati su questo dispositivo. Ti consigliamo di esportare prima un backup JSON. Vuoi continuare?</p>',
+        buttons: [
+          { text: 'Annulla', className: 'btn-outline' },
+          {
+            text: 'Sì, continua',
+            className: 'btn-danger',
+            onClick: () => {
+              // Seconda conferma esplicita (timeout breve per evitare tap accidentali)
+              setTimeout(() => {
+                showModal({
+                  title: 'Conferma definitiva (2 di 2)',
+                  html: '<p>Questa azione è <strong>irreversibile</strong>. Confermi di voler cancellare definitivamente ogni giornata registrata?</p>',
+                  buttons: [
+                    { text: 'No, tieni i dati', className: 'btn-outline' },
+                    {
+                      text: 'Elimina tutto ora',
+                      className: 'btn-danger',
+                      onClick: async () => {
+                        await clearAllStorage();
+                        renderCalendar();
+                        renderDayForm();
+                        document.getElementById('confronto-result').innerHTML = '';
+                        document.getElementById('trigger-result').innerHTML = '';
+                        setSaveBadge('Dati cancellati');
+                      }
+                    }
+                  ]
+                });
+              }, 180);
+            }
+          }
+        ]
+      });
+    }
+
+    function checkBackupReminder() {
+      const banner = document.getElementById('backup-banner');
+      const totalDays = Object.keys(entriesMap).length;
+      if (totalDays === 0) {
+        banner.classList.remove('show');
+        return;
+      }
+      let lastBackup = 0;
+      try { lastBackup = parseInt(localStorage.getItem(LAST_BACKUP_KEY) || '0', 10); } catch (e) {}
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      if (!lastBackup || (Date.now() - lastBackup) > sevenDaysMs) {
+        banner.classList.add('show');
+      } else {
+        banner.classList.remove('show');
+      }
+    }
+
+    /* =====================================================================
+       INIZIALIZZAZIONE EVENTI
+       ===================================================================== */
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initStorage();
+
+      // Imposta date default nel report (ultimi 7 giorni)
+      const weekAgo = new Date(todayDate);
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      document.getElementById('rep-from').value = formatDateISO(weekAgo);
+      document.getElementById('rep-to').value = formatDateISO(todayDate);
+
+      // Navigazione Bottom Bar
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('banner-go-backup').addEventListener('click', () => switchTab('report'));
+
+      // Navigazione mesi calendario
+      document.getElementById('cal-prev').addEventListener('click', () => {
+        viewMonth--;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        renderCalendar();
+      });
+      document.getElementById('cal-next').addEventListener('click', () => {
+        viewMonth++;
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        renderCalendar();
+      });
+
+      // Auto-salvataggio variabili giornaliere
+      const varBindings = [
+        ['var-ambiente', 'ambiente'],
+        ['var-ciclo', 'ciclo'],
+        ['var-allenamento', 'allenamento'],
+        ['var-sonno', 'sonno'],
+        ['var-alert', 'alert']
+      ];
+      varBindings.forEach(([id, field]) => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          const current = getDay(selectedDateStr);
+          current[field] = e.target.value;
+          current.closedComplete = false;
+          saveDay(current);
+          updateDayStatusBadge(current);
+          renderCalendar();
+        });
+      });
+
+      // Verifica completezza / Chiudi giornata
+      document.getElementById('btn-close-day').addEventListener('click', () => {
+        const current = getDay(selectedDateStr);
+        const missing = getMissingFields(current);
+        if (missing.length > 0) {
+          const listHtml = missing.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+          showModal({
+            title: 'Campi mancanti',
+            html: `<p>Prima di chiudere la giornata, completa questi campi (oppure segna il pasto come "Non effettuato"):</p><ul>${listHtml}</ul>`,
+            buttons: [{ text: 'Ho capito', className: 'btn-primary' }]
+          });
+        } else {
+          current.closedComplete = true;
+          saveDay(current);
+          updateDayStatusBadge(current);
+          renderCalendar();
+          showModal({
+            title: 'Giornata completa',
+            html: `<p>Tutti i dati del <strong>${formatDateIT(selectedDateStr)}</strong> risultano compilati e salvati correttamente in locale.</p>`,
+            buttons: [{ text: 'Ottimo', className: 'btn-success' }]
+          });
+        }
+      });
+
+      // Azioni Confronto, Trigger, Report, Backup, Cancellazione
+      document.getElementById('btn-find-match').addEventListener('click', runConfronto);
+      document.getElementById('btn-find-triggers').addEventListener('click', runTriggerAnalysis);
+      document.getElementById('btn-print-pdf').addEventListener('click', generateAndPrintPDF);
+      document.getElementById('btn-export-json').addEventListener('click', exportBackupJSON);
+      document.getElementById('btn-import-json-trigger').addEventListener('click', () => {
+        document.getElementById('import-file-input').click();
+      });
+      document.getElementById('import-file-input').addEventListener('change', (e) => {
+        handleImportJSON(e.target.files[0]);
+        e.target.value = '';
+      });
+      document.getElementById('btn-delete-all').addEventListener('click', triggerDoubleConfirmDelete);
+
+      // Primo render
+      renderCalendar();
+      renderDayForm();
+      checkBackupReminder();
+    });
+  </script>
+</body>
+</html>
